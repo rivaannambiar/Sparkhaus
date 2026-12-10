@@ -13,9 +13,19 @@ A giant walkable 3D campus of hands-on labs that runs entirely in the browser �
 | **Kitchen** | Cooking simulator with 12 recipes: chop, fry, boil, bake, blend, plate and serve |
 | **Computer Lab** | 12 lab PCs running a build-your-own OS desktop; download OS designs from the in-world EngHub site, save prefabs and push them to every PC |
 | **Market Hall** | Store generator that builds a 3D shop with cashiers and shoppers, plus a cashier change-making game |
-| **Fun Zone** | Fizz portal, ball pit, disco floor, trampolines, Snake arcade |
+| **Fun Zone** | Fizz Studio Pro portal, ball pit, disco floor, trampolines, Snake arcade |
 
 Plus 12 hidden rubber ducks, a secret vault, and a few other easter eggs.
+
+## Prefabs for Fizz Studio Pro
+
+The Computer Lab, Market Hall, Kitchen and the Fun Zone portal export **`.fizzpack.json`** files for [Fizz Studio Pro](https://rivaannambiar.github.io/FizzProStudio/):
+
+- **Computer** running your custom OS: desk, monitor (a TV screen that boots your OS; press E to flip between desktop, terminal, notepad and paint), keyboard, a chair you can sit on, and a note about the OS.
+- **Store**: floor, glowing name sign, shelves of products you can pick up, checkout counters with cashiers who sell everything (Shop + Money), and chatty shoppers.
+- **Kitchen**: stoves with flames, pans, a steaming soup pot, oven, fridge (pantry shop), ingredients to pick up, a recipe board, a chef who explains recipes, and an order hatch.
+
+To use one, drag the file onto the Fizz Studio Pro editor (or Backpack › Import). It lands in your Backpack; double-click it to drop it into any scene.
 
 ## Controls
 
@@ -36,6 +46,7 @@ Multiplayer presence and chat only work when the page is opened as a Claude arti
 
 - `js/world.js` — the campus, player, map, kiosks, ducks, chat/multiplayer
 - `js/core.js` — shared UI, sound, textures, humans, downloads
+- `js/fizzprefab.js` — builds Fizz Studio Pro prefabs (Backpack files)
 - `js/models.js` — procedural 3D electronics models
 - `js/elec.js` — circuit editor, simulator, Arduino-to-JS runtime, blocks, projects
 - `js/parts3d.js` — 3D Parts Studio

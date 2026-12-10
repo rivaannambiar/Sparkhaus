@@ -1,5 +1,7 @@
 // Kitchen: a cooking simulator — chop, fry, boil, bake, blend, plate and serve orders
 import { THREE, el, esc, css, toast, confetti, sfx, noise, beep, load, save, openOverlay, saveFile, makeHuman, animHuman, mat, textMesh } from './core.js';
+import { kitchenPrefab, pack, FIZZ_NAME } from './fizzprefab.js';
+const kitchenItem = stats => kitchenPrefab(RECIPES.map(([n, e, parts, p]) => ({ name: n, icon: e, price: p, steps: parts.map(([i, c, ck]) => `${c ? 'chopped ' : ''}${ck ? ck + ' ' : ''}${ING[i][1].toLowerCase()}`) })), Object.entries(ING).map(([k, [e, nm]]) => [k, e, nm]), stats);
 
 const ING = { bun: ['🍞', 'Bun'], patty: ['🥩', 'Patty', 'pan'], lettuce: ['🥬', 'Lettuce', 'chop'], tomato: ['🍅', 'Tomato', 'chop'], cheese: ['🧀', 'Cheese'], cucumber: ['🥒', 'Cucumber', 'chop'], pasta: ['🍝', 'Pasta', 'pot'], sauce: ['🥫', 'Tomato sauce'], egg: ['🥚', 'Egg', 'pan'],
   potato: ['🥔', 'Potato', 'chop,pan'], dough: ['🫓', 'Pizza dough', 'oven'], mushroom: ['🍄', 'Mushroom', 'chop'], rice: ['🍚', 'Rice', 'pot'], fish: ['🐟', 'Fish', 'chop'], seaweed: ['🌿', 'Seaweed'], tortilla: ['🌮', 'Tortilla'], meat: ['🍖', 'Mince', 'pan'], batter: ['🥣', 'Pancake batter', 'pan'], syrup: ['🍯', 'Syrup'],
@@ -22,6 +24,7 @@ export async function init(W) {
   const chefs = []; for (let i = 0; i < 3; i++) { const h = makeHuman({ shirt: '#ffffff', hat: '#ffffff', apron: '#ff8a1f' }); h.position.set(Z.x0 + 10 + i * 14, 0, Z.z0 + 7); h.rotation.y = Math.PI; scene.add(h); chefs.push(h); }
   const menu = textMesh('TODAY: ' + RECIPES.map(r => r[0]).slice(0, 6).join(' · '), 1, { bg: '#ff8a1f', size: 48 }); menu.position.set(cx, 4.5, Z.z0 + .4); scene.add(menu);
   W.updaters.push((dt, t) => { if (W.player.pos.x < 50) return; for (const s of steam) { s.t += dt * .5; if (s.t > 1) s.t = 0; s.m.position.set(s.x + Math.sin(s.t * 6 + s.z) * .2, 1.4 + s.t * 2, s.z); s.m.scale.setScalar(.5 + s.t * 1.5); } chefs.forEach((c, i) => { c.position.x = Z.x0 + 10 + i * 14 + Math.sin(t * .5 + i) * 3; animHuman(c, t + i, .6, Math.sin(t + i) > .8); }); });
+  W.fizzExports.kitchen = () => kitchenItem(load('kitchen:stats', null));
   W.addStation({ x: cx - 5, z: cz, name: 'Cooking simulator', color: '#ff8a1f', action: () => openKitchen() });
   W.addStation({ x: cx + 5, z: cz, name: 'Cooking simulator', color: '#ff5a3c', action: () => openKitchen() });
 
@@ -38,7 +41,7 @@ export async function init(W) {
   const stats = load('kitchen:stats', { coins: 0, served: 0, best: 0 });
   function openKitchen() {
     const o = openOverlay({ title: 'Cooking simulator', color: 'var(--orange)', onClose: () => { clearInterval(iv); stopSizzle(); save('kitchen:stats', stats); } });
-    o.tools.innerHTML = `<span class="btn" id="coins">Coins 0</span><button class="btn" id="fz">Send recipes to Fizz</button>`;
+    o.tools.innerHTML = `<span class="btn" id="coins">Coins 0</span><button class="btn" id="fz">Send kitchen prefab to Fizz Studio Pro</button>`;
     const root = el('div', 'kt'); o.body.appendChild(root);
     const S = { hand: null, plate: [], orders: [], st: { board: null, pan1: null, pan2: null, pot: null, oven: null, blend: null }, chops: 0, t: 0, combo: 0 };
     root.innerHTML = `<div class="main"><div class="orders" id="ords"></div><div class="stations" id="stns"></div><b style="font:600 16px Fredoka">Pantry</b><div class="pantry" id="pantry">${Object.entries(ING).map(([k, [e, n]]) => `<button class="pan-i" data-i="${k}"><span>${e}</span>${esc(n)}</button>`).join('')}</div></div>
@@ -53,7 +56,7 @@ export async function init(W) {
     root.querySelector('#plate').onpointerdown = () => { if (!S.hand) return; S.plate.push(S.hand); S.hand = null; sfx.pop(); render(); };
     root.querySelector('#trash').onclick = () => { S.hand = null; render(); noise(.2, .1, 300); }; root.querySelector('#clearp').onclick = () => { S.plate = []; render(); };
     root.querySelector('#ords').onpointerdown = e => { const c = e.target.closest('.ord'); if (!c) return; serve(+c.dataset.i); };
-    o.tools.querySelector('#fz').onclick = () => saveFile('kitchen-fizz-prefab.json', JSON.stringify({ format: 'fizz-prefab', kind: 'kitchen', recipes: RECIPES.map(([n, e, parts, p]) => ({ name: n, icon: e, price: p, steps: parts.map(([i, c, ck]) => `${c ? 'chopped ' : ''}${ck ? ck + ' ' : ''}${ING[i][1]}`) })), stats }, null, 2));
+    o.tools.querySelector('#fz').onclick = () => saveFile('sparkhaus-kitchen.fizzpack.json', pack([kitchenItem(stats)])).then(ok => ok && toast(`Drag the file onto ${FIZZ_NAME}: the kitchen lands in your Backpack`, '#ff8a1f', 5000));
     function matches(r) { const need = r[2].map(([i, c, ck]) => `${i}|${c ? 1 : 0}|${ck || 'raw'}`).sort(), have = S.plate.map(it => `${it.ing}|${it.chopped ? 1 : 0}|${it.burnt ? 'burnt' : it.cook}`).sort(); return need.join() === have.join(); }
     function serve(i) { const ord = S.orders[i]; if (!ord) return; if (!S.plate.length) { toast('Put food on the plate first, then click the order.', 'var(--sun)'); return; }
       if (matches(ord.r)) { const tip = Math.round(ord.left / ord.max * 5); stats.coins += ord.r[3] + tip; stats.served++; S.combo++; S.orders.splice(i, 1); S.plate = []; sfx.coin(); toast(`${ord.r[1]} served! +${ord.r[3]} coins, tip ${tip}${S.combo > 2 ? ' · combo ×' + S.combo : ''}`, '#ff8a1f'); if (stats.served % 5 === 0) confetti(70); }

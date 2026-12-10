@@ -1,6 +1,7 @@
 // Sparkhaus world: the walkable campus, player, kiosks, map, ducks, easter eggs, multiplayer
 import { THREE, $, el, esc, toast, confetti, sfx, beep, load, save, clamp, rand, pick, patTex, textMesh, textSprite, makeHuman, animHuman, mat, openOverlay, closeOverlay, overlayOpen, setOverlayHooks, popIn, audio, ac, out } from './core.js';
 import { buildModel } from './models.js';
+import { FIZZ_URL, FIZZ_NAME, pack } from './fizzprefab.js';
 
 const V3 = THREE.Vector3;
 const W = { THREE, colliders: [], stations: [], updaters: [], bus: {}, zones: [], locked: false, paused: false, gravity: -18, speedMul: 1, ducks: load('ducks', []), name: load('name', ''), color: load('color', '#ff5a3c') };
@@ -258,8 +259,7 @@ function openHelp() {
 }
 
 // ---------- Fun Zone: Fizz portal, ball pit, disco, trampolines, arcade ----------
-const FIZZ_URL = 'https://rivaannambiar.github.io/fizzcanvas/';
-W.FIZZ_URL = FIZZ_URL;
+W.FIZZ_URL = FIZZ_URL; W.FIZZ_NAME = FIZZ_NAME; W.fizzExports = {};
 {
   const fz = W.zone('fun');
   // Fizz portal
@@ -269,7 +269,7 @@ W.FIZZ_URL = FIZZ_URL;
   const fl = textMesh('FIZZ', .9, { color: '#fff', bg: '#ff4fa3', size: 80, pad: 20 }); fl.position.y = 3.6; portal.add(fl);
   portal.position.set(110, 3.2, 40); portal.rotation.y = -Math.PI / 2; scene.add(portal);
   W.updaters.push((dt, t) => { disc.rotation.z = t * 1.5; ringM.emissiveIntensity = 1 + Math.sin(t * 3) * .4; });
-  W.addStation({ x: 107, z: 40, name: 'Step into the Fizz portal', radius: 3.4, noKiosk: true, action: openFizzPortal });
+  W.addStation({ x: 107, z: 40, name: 'Step into the Fizz Studio Pro portal', radius: 3.4, noKiosk: true, action: openFizzPortal });
   // ball pit
   const bx0 = 66, bx1 = 82, bz0 = 64, bz1 = 78; const rim = (x0, z0, x1, z1) => { const m = new THREE.Mesh(new THREE.BoxGeometry(Math.abs(x1 - x0) || .4, .9, Math.abs(z1 - z0) || .4), mat('#2ea7ff')); m.position.set((x0 + x1) / 2, .45, (z0 + z1) / 2); scene.add(m); };
   rim(bx0, bz0, bx1, bz0); rim(bx0, bz1, bx1, bz1); rim(bx0, bz0, bx0, bz1);
@@ -298,14 +298,18 @@ W.FIZZ_URL = FIZZ_URL;
   const ft = textMesh('FUN ZONE', 2, { bg: '#8fd61f', size: 90 }); ft.position.set(91, 7, 79.4); ft.rotation.y = Math.PI; scene.add(ft);
 }
 function openFizzPortal() {
-  const o = openOverlay({ title: 'Fizz portal', color: 'var(--pink)' });
+  const o = openOverlay({ title: FIZZ_NAME + ' portal', color: 'var(--pink)' });
   const d = el('div', 'scrolly'); d.style.cssText = 'padding:24px;width:100%;max-width:760px;margin:0 auto';
-  d.innerHTML = `<h3 style="font-size:30px">Jump to Fizz Canvas</h3><p class="muted">Your Fizz photo editor lives on its own site. The portal opens it in a new tab.</p>
-  <p><a class="big" style="display:inline-block;text-decoration:none" href="${FIZZ_URL}" target="_blank" rel="noopener">Open Fizz Canvas ↗</a></p><p class="muted" style="font-size:13px">${FIZZ_URL}</p>
-  <h3 style="font-size:22px;margin-top:22px">Send Sparkhaus creations to Fizz</h3><p class="muted">Your OS designs, stores and recipes can be exported as Fizz prefab files (.json) from the Computer Lab, Market Hall and Kitchen.</p>
-  <div class="row"><button class="btn g" id="fzAll">Export everything as one Fizz prefab</button></div>`;
+  d.innerHTML = `<h3 style="font-size:30px">Jump to ${FIZZ_NAME}</h3><p class="muted">Your game engine lives on its own site. The portal opens it in a new tab.</p>
+  <p><a class="big" style="display:inline-block;text-decoration:none" href="${FIZZ_URL}" target="_blank" rel="noopener">Open ${FIZZ_NAME} ↗</a></p><p class="muted" style="font-size:13px">${FIZZ_URL}</p>
+  <h3 style="font-size:22px;margin-top:22px">Send Sparkhaus creations to ${FIZZ_NAME} as prefabs</h3>
+  <p class="muted">You get a <b>.fizzpack.json</b> file. In ${FIZZ_NAME}, drag it onto the editor (or open the Backpack tab and press Import). The prefabs land in your Backpack; double-click one to drop it into any scene.</p>
+  <div style="display:grid;gap:8px"><label><input type="checkbox" id="fzOs" checked> Computers running your OS designs</label><label><input type="checkbox" id="fzSt" checked> Your generated store, with cashiers and products</label><label><input type="checkbox" id="fzKi" checked> The kitchen, with chef, stoves, fridge and recipes</label></div>
+  <div class="row" style="margin-top:12px"><button class="btn g" id="fzAll">Download prefab pack</button></div>`;
   o.body.appendChild(d);
-  d.querySelector('#fzAll').onclick = async () => { const { saveFile } = await import('./core.js'); const pack = { format: 'fizz-prefab', version: 1, from: 'Sparkhaus', exported: new Date().toString(), os: load('os:images', []), stores: load('store:last', null), kitchen: load('kitchen:stats', null) }; saveFile('sparkhaus-fizz-prefab.json', JSON.stringify(pack, null, 2)); };
+  d.querySelector('#fzAll').onclick = async () => { const { saveFile } = await import('./core.js'); const X = W.fizzExports; const items = [];
+    if (d.querySelector('#fzOs').checked && X.os) items.push(...X.os()); if (d.querySelector('#fzSt').checked && X.store) { const s = X.store(); if (s) items.push(s); else toast('Build a store in the Market Hall first to include it', 'var(--sun)'); } if (d.querySelector('#fzKi').checked && X.kitchen) items.push(X.kitchen());
+    if (!items.length) { toast('Nothing to export yet', 'var(--coral)'); return; } saveFile('sparkhaus-prefabs.fizzpack.json', pack(items)); };
 }
 function openSnake() {
   const o = openOverlay({ title: 'Snake · arrow keys', color: 'var(--grape)' });

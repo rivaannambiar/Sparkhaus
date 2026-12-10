@@ -1,5 +1,6 @@
 // Market Hall: store generator that builds a 3D shop with shelves, cashiers and customers + a cashier mini-game
 import { THREE, el, esc, css, toast, confetti, sfx, beep, load, save, clamp, rng, hashStr, openOverlay, saveFile, makeHuman, animHuman, mat, textMesh, popIn, patTex } from './core.js';
+import { storePrefab, pack, FIZZ_NAME } from './fizzprefab.js';
 
 const TYPES = {
   Grocery: { c: '#1fc497', words: ['Fresh', 'Green', 'Daily', 'Corner', 'Harvest'], noun: ['Mart', 'Grocer', 'Market', 'Basket'], items: [['🍎', 'Apples', 40], ['🍌', 'Bananas', 30], ['🥛', 'Milk', 28], ['🍞', 'Bread', 35], ['🧀', 'Cheese', 90], ['🥚', 'Eggs', 60], ['🍅', 'Tomatoes', 25], ['🥕', 'Carrots', 20], ['🍚', 'Rice', 75], ['🧃', 'Juice', 45], ['🍫', 'Chocolate', 50], ['🥫', 'Soup can', 55]] },
@@ -15,6 +16,7 @@ const CUR = { '₹': [1, 2, 5, 10, 20, 50, 100, 200, 500, 2000], '$': [1, 2, 5, 
 
 export async function init(W) {
   const Z = W.zone('store'), scene = W.scene; let grp = null, npcs = [], cfg = load('store:last', null);
+  W.fizzExports.store = () => cfg ? storePrefab({ ...cfg, color: TYPES[cfg.type].c }, TYPES[cfg.type].items) : null;
   W.addStation({ x: -8, z: 34, name: 'Store generator', color: '#ff4fa3', action: () => openGen() });
   W.addStation({ x: 8, z: 34, name: 'Store generator', color: '#ff4fa3', action: () => openGen() });
   css('store', `.sg{display:grid;grid-template-columns:320px minmax(0,1fr);width:100%;min-height:0}.sg .f{padding:14px;display:grid;gap:10px;overflow:auto;align-content:start;border-right:2px solid var(--line)}.sg label{display:grid;gap:4px;font-weight:700}
@@ -32,12 +34,12 @@ export async function init(W) {
     root.innerHTML = `<div class="f"><label>Kind of store <select id="ty">${Object.keys(TYPES).map(t => `<option ${t === c.type ? 'selected' : ''}>${t}</option>`).join('')}</select></label><label>Name <div class="row"><input type="text" id="nm" value="${esc(c.name)}" maxlength="28" style="flex:1"><button class="btn" id="rn">Random</button></div></label>
       <label>Aisles: <b id="av">${c.aisles}</b><input type="range" id="ai" min="2" max="8" value="${c.aisles}"></label><label>Cashiers: <b id="cv">${c.cashiers}</b><input type="range" id="ca" min="1" max="4" value="${c.cashiers}"></label><label>Customers: <b id="uv">${c.customers}</b><input type="range" id="cu" min="0" max="24" value="${c.customers}"></label>
       <label>Currency <select id="cr">${Object.keys(CUR).map(k => `<option ${k === c.cur ? 'selected' : ''}>${k}</option>`).join('')}</select></label><label>Layout seed <input type="number" id="sd" value="${c.seed}"></label>
-      <button class="big" id="go" style="font-size:18px">Build my store</button><button class="btn" id="fz">Send store to Fizz (.json)</button><p class="muted" style="font-size:13px">The store appears in the Market Hall. Walk to a checkout and press E to work the till!</p></div><div class="pv" id="pv"></div>`;
+      <button class="big" id="go" style="font-size:18px">Build my store</button><button class="btn" id="fz">Send store prefab to Fizz Studio Pro</button><p class="muted" style="font-size:13px">The store appears in the Market Hall. Walk to a checkout and press E to work the till!</p></div><div class="pv" id="pv"></div>`;
     const q = s => root.querySelector(s); const read = () => { c.type = q('#ty').value; c.name = q('#nm').value.trim() || nameFor(c.type, c.seed); c.aisles = +q('#ai').value; c.cashiers = +q('#ca').value; c.customers = +q('#cu').value; c.cur = q('#cr').value; c.seed = +q('#sd').value || 1; q('#av').textContent = c.aisles; q('#cv').textContent = c.cashiers; q('#uv').textContent = c.customers; pv(); };
     const pv = () => { const T = TYPES[c.type]; q('#pv').innerHTML = `<h3 style="font-size:30px;color:${T.c}">${esc(c.name)}</h3><p class="muted">${c.aisles} aisles · ${c.cashiers} checkout${c.cashiers > 1 ? 's' : ''} · ${c.customers} shoppers</p><div class="shelf">${T.items.map(([e, n, p]) => `<div class="it"><span>${e}</span><b>${esc(n)}</b><div>${c.cur}${p}</div></div>`).join('')}</div>`; };
     root.querySelectorAll('input,select').forEach(x => x.oninput = read); q('#ty').onchange = () => { c.type = q('#ty').value; q('#nm').value = nameFor(c.type, c.seed); read(); }; q('#rn').onclick = () => { c.seed = Math.floor(Math.random() * 9999); q('#sd').value = c.seed; q('#nm').value = nameFor(c.type, c.seed); read(); };
     q('#go').onclick = () => { read(); cfg = { ...c }; save('store:last', cfg); build(cfg); o.close(); W.teleport(0, 36, Math.PI); toast(`${cfg.name} is open for business!`, TYPES[cfg.type].c, 4000); confetti(80); };
-    q('#fz').onclick = () => { read(); saveFile(`${c.name.replace(/[^\w]+/g, '-')}-store-prefab.json`, JSON.stringify({ format: 'fizz-prefab', kind: 'store', store: { ...c, products: TYPES[c.type].items.map(([e, n, p]) => ({ icon: e, name: n, price: p })) } }, null, 2)); };
+    q('#fz').onclick = () => { read(); saveFile(`${c.name.replace(/[^\w]+/g, '-')}-store.fizzpack.json`, pack([storePrefab({ ...c, color: TYPES[c.type].c }, TYPES[c.type].items)])).then(ok => ok && toast(`Drag the file onto ${FIZZ_NAME}: the store lands in your Backpack`, TYPES[c.type].c, 5000)); };
     pv();
   }
   function build(c) {
