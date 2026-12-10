@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sparkhaus Maker Campus</title>
+<meta name="claude:search" content="A giant walkable 3D maker campus with labs you can explore in first person. It has an Arduino-style circuit simulator with code and blocks, a physics sandbox with dominos, robots, ragdolls and conveyors, math, chemistry, cooking and store-builder labs, and a computer lab where you design your own desktop OS. It is colourful and playful, like a mix of Tinkercad, Wokwi, a science museum and a sandbox game.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Nunito:wght@400;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<script type="importmap">
+{"imports":{
+ "three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+ "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/",
+ "cannon-es":"https://cdn.jsdelivr.net/npm/cannon-es@0.20.0/dist/cannon-es.js"
+}}
+</script>
+<style>
+/* VOICE: playful science museum for curious beginners, loud colour, friendly rounded type
+   IDEA: a giant maker warehouse you walk through, each hall a different lab
+   PICTURE: the live 3D campus itself fills the screen; labs open as bright workbench panels
+   COLOUR and TYPE: one colour per hall (sky, coral, sun, mint, orange, grape, pink, lime) on white panels; Fredoka + Nunito
+   LAYOUT: full-bleed 3D view, slim HUD at the edges, overlays as large rounded panels */
+:root{color-scheme:light dark;--bg:light-dark(#f3f5fa,#121419);--panel:light-dark(#ffffff,#1c1f27);--panel2:light-dark(#f1f3f8,#252935);--ink:light-dark(#1b1d26,#eef0f6);--mute:light-dark(#646a7a,#9aa1b3);--line:light-dark(#dde1ea,#333847);
+--sky:#2ea7ff;--coral:#ff5a3c;--sun:#ffbf1f;--mint:#1fc497;--orange:#ff8a1f;--grape:#8b5cf6;--pink:#ff4fa3;--lime:#8fd61f;--r:16px}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font:15px/1.45 Nunito,system-ui,sans-serif}
+h1,h2,h3,.fred{font-family:Fredoka,Nunito,sans-serif;font-weight:600;line-height:1.1;margin:0}
+button{font:inherit;color:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#view{position:fixed;inset:0}
+#view canvas{display:block;width:100%;height:100%;outline:none}
+.hud{position:fixed;z-index:5;pointer-events:none}
+.hud>*{pointer-events:auto}
+#topl{top:12px;left:12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+#topr{top:12px;right:12px;display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;max-width:60vw}
+.logo{display:flex;align-items:center;gap:8px;background:var(--panel);padding:6px 14px 6px 8px;border-radius:999px;box-shadow:0 4px 0 rgba(0,0,0,.12);font-family:Fredoka;font-weight:700;font-size:18px}
+.logo i{width:28px;height:28px;border-radius:50%;background:conic-gradient(var(--coral),var(--sun),var(--mint),var(--sky),var(--pink),var(--coral));display:grid;place-items:center;animation:spin 6s linear infinite}
+.logo i::after{content:"";width:12px;height:12px;border-radius:50%;background:var(--panel)}
+@keyframes spin{to{transform:rotate(360deg)}}
+.pill{background:var(--panel);border-radius:999px;padding:7px 14px;font-weight:800;box-shadow:0 4px 0 rgba(0,0,0,.12);border:0;cursor:pointer;display:inline-flex;gap:6px;align-items:center;min-height:38px;transition:transform .15s}
+.pill:hover{transform:translateY(-2px)}
+.pill.zone{color:#fff;transition:background .4s}
+#cross{position:fixed;left:50%;top:50%;width:18px;height:18px;margin:-9px 0 0 -9px;z-index:4;pointer-events:none}
+#cross::before,#cross::after{content:"";position:absolute;background:#fff;box-shadow:0 0 0 1.5px rgba(0,0,0,.45);border-radius:2px}
+#cross::before{left:8px;top:2px;width:2px;height:14px}#cross::after{top:8px;left:2px;height:2px;width:14px}
+#prompt{position:fixed;left:50%;bottom:110px;transform:translateX(-50%) scale(.9);z-index:5;background:var(--panel);padding:10px 18px;border-radius:14px;font-weight:800;box-shadow:0 6px 0 rgba(0,0,0,.15);opacity:0;transition:.2s;pointer-events:none;display:flex;gap:10px;align-items:center}
+#prompt.on{opacity:1;transform:translateX(-50%) scale(1);pointer-events:auto;cursor:pointer}
+kbd{display:inline-grid;place-items:center;min-width:26px;height:26px;padding:0 6px;border-radius:7px;background:var(--ink);color:var(--panel);font:700 13px Fredoka}
+#mini{bottom:12px;left:12px;background:var(--panel);border-radius:16px;padding:6px;box-shadow:0 4px 0 rgba(0,0,0,.12)}
+#mini canvas{display:block;width:200px;height:134px;border-radius:11px;cursor:pointer}
+#chat{bottom:12px;right:12px;width:min(320px,70vw);display:flex;flex-direction:column;gap:6px;align-items:stretch}
+#chatlog{display:flex;flex-direction:column;gap:4px;max-height:160px;overflow:hidden;justify-content:flex-end}
+#chatlog div{background:rgba(20,22,30,.72);color:#fff;padding:4px 10px;border-radius:10px;font-size:13px;animation:pop .3s}
+#chatin{display:none;border:2px solid var(--sky);border-radius:12px;padding:9px 12px;font:16px Nunito;background:var(--panel);color:var(--ink)}
+#toasts{position:fixed;top:64px;left:50%;transform:translateX(-50%);z-index:60;display:flex;flex-direction:column;gap:8px;align-items:center;pointer-events:none}
+.toast{background:var(--panel);padding:10px 18px;border-radius:14px;font-weight:800;box-shadow:0 6px 0 rgba(0,0,0,.15);animation:pop .35s cubic-bezier(.3,1.6,.5,1);border-left:6px solid var(--sun)}
+@keyframes pop{from{transform:scale(.6);opacity:0}}
+#start{position:fixed;inset:0;z-index:50;display:grid;place-items:center;background:radial-gradient(circle at 30% 20%,#ffd75e,transparent 40%),radial-gradient(circle at 80% 70%,#ff7aa8,transparent 45%),radial-gradient(circle at 20% 85%,#57c7ff,transparent 45%),#7fe0c4;padding:16px;overflow:auto}
+.card{background:var(--panel);border-radius:28px;padding:28px;max-width:560px;width:100%;box-shadow:0 10px 0 rgba(0,0,0,.15);animation:pop .5s cubic-bezier(.3,1.5,.5,1)}
+.card h1{font-size:clamp(32px,6vw,48px);letter-spacing:-.5px}
+.card p{color:var(--mute);margin:8px 0 18px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+input[type=text],input[type=number],select,textarea{font:16px Nunito;padding:10px 12px;border-radius:12px;border:2px solid var(--line);background:var(--panel);color:var(--ink);outline:none}
+input:focus,select:focus,textarea:focus{border-color:var(--sky)}
+.swatches{display:flex;gap:8px;flex-wrap:wrap}
+.sw{width:34px;height:34px;border-radius:50%;border:3px solid transparent;cursor:pointer;transition:transform .15s}
+.sw.on{border-color:var(--ink);transform:scale(1.15)}
+.big{font:700 20px Fredoka;border:0;border-radius:18px;padding:14px 28px;background:var(--coral);color:#fff;cursor:pointer;box-shadow:0 6px 0 #c23a20;transition:transform .1s,box-shadow .1s}
+.big:active{transform:translateY(4px);box-shadow:0 2px 0 #c23a20}
+.keys{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px 14px;margin:18px 0;font-size:14px;color:var(--mute)}
+#loadbar{height:8px;border-radius:9px;background:var(--panel2);overflow:hidden;margin-top:14px}
+#loadbar i{display:block;height:100%;width:5%;background:linear-gradient(90deg,var(--sky),var(--mint),var(--sun),var(--coral));transition:width .3s}
+#loadtxt{font-size:13px;color:var(--mute);margin-top:6px}
+/* overlays */
+#ov{position:fixed;inset:0;z-index:30;display:none;background:rgba(10,12,20,.45);backdrop-filter:blur(3px);padding:clamp(0px,2vw,22px)}
+#ov.on{display:block}
+.ovp{position:relative;width:100%;height:100%;background:var(--panel);border-radius:clamp(0px,2vw,24px);overflow:hidden;display:flex;flex-direction:column;animation:ovin .4s cubic-bezier(.3,1.4,.5,1);box-shadow:0 14px 0 rgba(0,0,0,.2)}
+@keyframes ovin{from{transform:translateY(40px) scale(.96);opacity:0}}
+.ovh{display:flex;align-items:center;gap:10px;padding:10px 14px;color:#fff;flex-wrap:wrap}
+.ovh h2{font-size:22px;flex:1}
+.ovx{width:42px;height:42px;border-radius:50%;border:0;background:rgba(255,255,255,.25);color:#fff;font:700 22px Fredoka;cursor:pointer}
+.ovx:hover{background:rgba(255,255,255,.4)}
+.ovb{flex:1;position:relative;overflow:hidden;display:flex;min-height:0}
+.ovb>*{min-height:0;flex:1 1 auto}.ce,.p3,.cb,.kt,.sg,.cash,.mx{grid-template-rows:minmax(0,1fr)}.ce>*,.p3>*,.cb>*,.kt>*,.sg>*,.cash>*,.mx>*{min-height:0}
+.btn{border:0;border-radius:12px;padding:8px 14px;font-weight:800;cursor:pointer;background:var(--panel2);color:var(--ink);min-height:38px;transition:transform .12s,background .2s}
+.btn:hover{transform:translateY(-1px)}.btn:active{transform:translateY(1px)}
+.btn.c{background:var(--coral);color:#fff}.btn.s{background:var(--sky);color:#fff}.btn.m{background:var(--mint);color:#fff}.btn.y{background:var(--sun);color:#3a2a00}.btn.g{background:var(--grape);color:#fff}.btn.p{background:var(--pink);color:#fff}
+.ovh .btn{background:rgba(255,255,255,.22);color:#fff}
+.ovh .btn.on{background:#fff;color:#222}
+.chip{border:0;border-radius:999px;padding:6px 12px;font-weight:800;font-size:13px;cursor:pointer;background:var(--panel2);color:var(--ink)}
+.chip.on{background:var(--ink);color:var(--panel)}
+.scrolly{overflow:auto}
+.muted{color:var(--mute)}
+input[type=range]{accent-color:var(--coral);width:100%}
+/* map */
+#mapgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;padding:16px;overflow:auto;width:100%}
+.mz{border:0;border-radius:18px;padding:16px;text-align:left;color:#fff;cursor:pointer;min-height:110px;transition:transform .15s;box-shadow:0 6px 0 rgba(0,0,0,.18)}
+.mz:hover{transform:translateY(-3px) rotate(-.5deg)}
+.mz b{font:600 20px Fredoka;display:block}
+.mz span{font-size:13px;opacity:.9}
+@media(max-width:600px){#mapgrid{grid-template-columns:1fr 1fr}#mini canvas{width:140px;height:94px}#topr{max-width:70vw}}
+/* touch */
+#touch{display:none}
+.tc #touch{display:block}
+#joy{position:fixed;left:24px;bottom:150px;width:120px;height:120px;border-radius:50%;background:rgba(255,255,255,.25);border:3px solid rgba(255,255,255,.6);z-index:6;touch-action:none}
+#joy i{position:absolute;left:35px;top:35px;width:50px;height:50px;border-radius:50%;background:#fff;opacity:.85}
+.tb{position:fixed;z-index:6;width:64px;height:64px;border-radius:50%;border:0;background:rgba(255,255,255,.85);font:700 20px Fredoka;color:#222}
+#tbE{right:28px;bottom:190px}#tbJ{right:100px;bottom:130px}
+</style>
+<div id="view"></div>
+<div id="cross"></div>
+<div class="hud" id="topl"><div class="logo"><i></i>Sparkhaus</div><button class="pill zone" id="zonePill" style="background:var(--sun)">Atrium</button></div>
+<div class="hud" id="topr">
+ <button class="pill" id="bMap" title="Map (M)">Map <kbd>M</kbd></button>
+ <button class="pill" id="bDucks" title="Hidden rubber ducks found">Ducks <b id="duckN">0</b>/12</button>
+ <button class="pill" id="bPeople" title="People here right now">Online <b id="peerN">1</b></button>
+ <button class="pill" id="bHelp">Help</button>
+</div>
+<div id="prompt"><kbd>E</kbd><span id="promptTxt">Open</span></div>
+<div class="hud" id="mini"><canvas id="miniC" width="400" height="268" title="Open map"></canvas></div>
+<div class="hud" id="chat"><div id="chatlog"></div><input id="chatin" type="text" maxlength="140" placeholder="Say something… (Enter to send)"></div>
+<div id="toasts"></div>
+<div id="touch"><div id="joy"><i></i></div><button class="tb" id="tbE">E</button><button class="tb" id="tbJ">Jump</button></div>
+<div id="ov"><div class="ovp"><div class="ovh" id="ovh"><h2 id="ovt">Lab</h2><span id="ovtools" class="row"></span><button class="ovx" id="ovx" aria-label="Close">×</button></div><div class="ovb" id="ovb"></div></div></div>
+<div id="start"><div class="card">
+ <h1 class="fred">Sparkhaus Maker Campus</h1>
+ <p>A warehouse-sized campus of labs: circuits, physics, maths, chemistry, cooking, computers, stores and secrets. Walk around, press <b>E</b> at any glowing kiosk.</p>
+ <div class="row" style="margin-bottom:12px"><input type="text" id="nameIn" maxlength="18" placeholder="Your name" style="flex:1"></div>
+ <div class="swatches" id="colorIn"></div>
+ <div class="keys"><span><kbd>W A S D</kbd> walk</span><span><kbd>Shift</kbd> run</span><span><kbd>Space</kbd> jump</span><span><kbd>E</kbd> use kiosk</span><span><kbd>Click</kbd> look / grab</span><span><kbd>F</kbd> throw</span><span><kbd>B</kbd> spawn menu</span><span><kbd>M</kbd> map</span><span><kbd>T</kbd> chat</span><span><kbd>Esc</kbd> free mouse</span></div>
+ <button class="big" id="go" disabled>Loading…</button>
+ <div id="loadbar"><i></i></div><div id="loadtxt">Warming up the campus…</div>
+</div></div>
+<script>
+// tiny error surface so nothing fails silently
+window.addEventListener('error',e=>{const t=document.getElementById('loadtxt');if(t&&!window.__ready)t.textContent='Hmm: '+(e.message||'a script failed to load')+' — try reloading.'});
+</script>
+<script type="module" src="js/world.js"></script>
+</body>
+</html>
